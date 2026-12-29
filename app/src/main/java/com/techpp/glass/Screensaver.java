@@ -321,8 +321,8 @@ public class Screensaver extends DreamService {
         BitmapFactory.decodeFile(f.getPath(), o);
         ActivityManager am = getSystemService(ActivityManager.class);
         ActivityManager.MemoryInfo mi = new ActivityManager.MemoryInfo();
-        am.getMemoryInfo(mi);
-        boolean low = am.isLowRamDevice() || mi.totalMem < 1600L * 1024 * 1024;
+        if (am != null) am.getMemoryInfo(mi);
+        boolean low = am == null || am.isLowRamDevice() || mi.totalMem < 1600L * 1024 * 1024;
         int want = getResources().getDisplayMetrics().widthPixels / (low ? 2 : 1);
         o.inSampleSize = 1;
         while (o.outWidth / (o.inSampleSize * 2) >= want) o.inSampleSize *= 2;

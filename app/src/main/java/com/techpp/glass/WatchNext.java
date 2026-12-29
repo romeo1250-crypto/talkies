@@ -42,7 +42,7 @@ final class WatchNext {
 
     static List<Trending.Pick> load(Context c) {
         List<Trending.Pick> out = new ArrayList<>();
-        File dir = new File(c.getExternalFilesDir(null), "recent/watchnext");
+        File dir = Storage.file(c, "recent/watchnext");  // null: cards without pictures
         boolean hideSpoilers = hideSpoilers(c);
         Set<String> keep = new HashSet<>();
         String[] cols = {
@@ -116,7 +116,7 @@ final class WatchNext {
             Log.w(TAG, "Could not read Watch Next: " + e);
         }
         addContinueRows(c, out, dir, keep);
-        File[] files = dir.listFiles();
+        File[] files = dir == null ? null : dir.listFiles();
         if (files != null) for (File f : files) if (!keep.contains(f.getName())) f.delete();
         Log.i(TAG, out.size() + " to show");
         return out;
@@ -217,6 +217,7 @@ final class WatchNext {
      * has transparency (team logos), which JPEG would fill with black. Also used for channels and match cards.
      */
     static File cached(Context c, File dir, String uri, int width) {
+        if (dir == null) return null;
         String base = Integer.toHexString(uri.hashCode()) + "_" + width;
         File f = new File(dir, base + ".jpg"), png = new File(dir, base + ".png");
         if (f.isFile()) return f;

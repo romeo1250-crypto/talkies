@@ -116,7 +116,8 @@ final class Weather {
         long now = System.currentTimeMillis();
         if (area == null && now - prefs.getLong("try_at", 0) < RETRY_MS) return;   // no address looked up yet
         // Running set-location.sh again (even with the same place) rewrites the file: fetch right away.
-        long stamp = new File(ctx.getExternalFilesDir(null), "location.txt").lastModified();
+        File place = Storage.file(ctx, "location.txt");
+        long stamp = place == null ? 0 : place.lastModified();
         boolean moved = area == null || !area.equals(prefs.getString("area", null)) || stamp != prefs.getLong("file_at", 0)
                 || !unit().equals(prefs.getString("unit", "C"))  // the TV now in a °F country, or back
                 || !prefs.contains("hours_at") || !prefs.contains("wet");  // saved before Talkies kept the forecast this way
@@ -167,8 +168,7 @@ final class Weather {
 
     /** What you set: the place in location.txt, or null. */
     private String typed() {
-        File f = new File(ctx.getExternalFilesDir(null), "location.txt");
-        try (InputStream in = new FileInputStream(f)) {
+        try (InputStream in = new FileInputStream(Storage.need(ctx, "location.txt"))) {
             String s = new String(readAll(in), StandardCharsets.UTF_8).trim();
             return s.isEmpty() ? null : s;
         } catch (IOException e) {

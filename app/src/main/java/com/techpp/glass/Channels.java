@@ -152,7 +152,7 @@ final class Channels {
 
     /** The shown channels with their items and artwork (Watch Next items are passed in). Blocking. */
     static List<Channel> loadShown(Context c, List<Trending.Pick> watchNext) {
-        File dir = new File(c.getExternalFilesDir(null), "channels");
+        File dir = Storage.file(c, "channels");  // null: cards without pictures
         Set<String> keep = new HashSet<>();
         List<Channel> out = new ArrayList<>();
         for (Channel ch : list(c, watchNext.size())) {
@@ -164,7 +164,7 @@ final class Channels {
             }
             if (!ch.items.isEmpty()) out.add(ch);
         }
-        File[] files = dir.listFiles();
+        File[] files = dir == null ? null : dir.listFiles();
         if (files != null) for (File f : files) if (!keep.contains(f.getName())) f.delete();
         Log.i(TAG, out.size() + " rows shown");
         return out;

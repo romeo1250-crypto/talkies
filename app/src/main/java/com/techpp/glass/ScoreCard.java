@@ -201,7 +201,8 @@ final class ScoreCard {
     /** Every 30 seconds, only with the screen on: fetches when the scores are due, and shows what's saved. */
     private void tick() {
         main.postDelayed(tick, TICK_MS);
-        if (!service.getSystemService(PowerManager.class).isInteractive()) return;
+        PowerManager power = service.getSystemService(PowerManager.class);
+        if (power == null || !power.isInteractive()) return;
         boolean isFootball = prefs(service).getBoolean("football", false);
         if (isFootball) {
             if (football == null) football = new Football(service);

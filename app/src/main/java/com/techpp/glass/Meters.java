@@ -50,9 +50,9 @@ public class Meters extends View {
     void update() {
         ActivityManager am = getContext().getSystemService(ActivityManager.class);
         ActivityManager.MemoryInfo mi = new ActivityManager.MemoryInfo();
-        am.getMemoryInfo(mi);
+        if (am != null) am.getMemoryInfo(mi);
         ramUsed = mi.totalMem > 0 ? 1f - (float) mi.availMem / mi.totalMem : 0;
-        ramFree = gb(mi.availMem) + " free";
+        ramFree = mi.totalMem > 0 ? gb(mi.availMem) + " free" : "";
         try {
             StatFs fs = new StatFs(Environment.getDataDirectory().getPath());
             storageUsed = 1f - (float) fs.getAvailableBytes() / fs.getTotalBytes();

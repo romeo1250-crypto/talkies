@@ -33,7 +33,7 @@ final class RecentStore {
 
     private RecentStore() { }
 
-    private static File dir(Context c) { return new File(c.getExternalFilesDir(null), "recent"); }
+    private static File dir(Context c) throws java.io.IOException { return Storage.need(c, "recent"); }
 
     /**
      * A Watch Next card was opened. Some apps report only "S1 E2 Allen" while they play, with no picture or link
@@ -276,7 +276,8 @@ final class RecentStore {
     }
 
     static synchronized void clear(Context c) {
-        File[] files = dir(c).listFiles();
+        File dir = Storage.file(c, "recent");
+        File[] files = dir == null ? null : dir.listFiles();
         if (files != null) for (File f : files) f.delete();
     }
 

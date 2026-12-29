@@ -98,7 +98,6 @@ final class Football {
     interface Listener { void onMatches(List<Cricket.Match> matches); }
 
     private final Context ctx;
-    private final File dir;
     private final SharedPreferences prefs;
     private final ExecutorService worker = Executors.newSingleThreadExecutor();
     private final Handler main = new Handler(Looper.getMainLooper());
@@ -108,9 +107,11 @@ final class Football {
 
     Football(Context c) {
         ctx = c.getApplicationContext();
-        dir = new File(c.getExternalFilesDir(null), "football");
         prefs = c.getSharedPreferences("football", Context.MODE_PRIVATE);
     }
+
+    /** Looked up each time: it can be missing when Talkies starts with the TV. */
+    private File dir() throws IOException { return Storage.need(ctx, "football"); }
 
     // ---------------------------------------------------------------- leagues
 
@@ -208,7 +209,7 @@ final class Football {
 
     /** The last matches fetched, still within the window. Blocking (reads a small file). */
     List<Cricket.Match> cached() {
-        try (InputStream in = new FileInputStream(new File(dir, "matches.json"))) {
+        try (InputStream in = new FileInputStream(new File(dir(), "matches.json"))) {
             JSONArray a = new JSONArray(new String(readAll(in), StandardCharsets.UTF_8));
             List<String> on = leagues();
             List<Cricket.Match> out = new ArrayList<>();
@@ -268,7 +269,7 @@ final class Football {
         Map<String, JSONObject> byId = new HashMap<>();
         if (only != null) {
             // Keep the saved matches; the live ones get replaced below.
-            try (InputStream in = new FileInputStream(new File(dir, "matches.json"))) {
+            try (InputStream in = new FileInputStream(new File(dir(), "matches.json"))) {
                 JSONArray a = new JSONArray(new String(readAll(in), StandardCharsets.UTF_8));
                 for (int i = 0; i < a.length(); i++) byId.put(a.getJSONObject(i).getString("id"), a.getJSONObject(i));
             } catch (IOException ignored) {
@@ -451,6 +452,7 @@ final class Football {
     }
 
     private void write(JSONArray a) throws IOException {
+        File dir = dir();
         if (!dir.isDirectory() && !dir.mkdirs()) throw new IOException("Cannot create " + dir);
         File tmp = new File(dir, "matches.json.tmp");
         try (OutputStream out = new FileOutputStream(tmp)) { out.write(a.toString().getBytes(StandardCharsets.UTF_8)); }

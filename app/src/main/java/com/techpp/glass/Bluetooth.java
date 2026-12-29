@@ -14,6 +14,7 @@ import android.util.Log;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Set;
 import java.util.function.Consumer;
 
 /**
@@ -70,7 +71,8 @@ final class Bluetooth {
         List<BluetoothDevice> out = new ArrayList<>();
         BluetoothAdapter a = adapter(c);
         try {
-            if (a != null) for (BluetoothDevice d : a.getBondedDevices()) if (isAudio(d.getBluetoothClass())) out.add(d);
+            Set<BluetoothDevice> paired = a == null ? null : a.getBondedDevices();  // null while Bluetooth is switching
+            if (paired != null) for (BluetoothDevice d : paired) if (isAudio(d.getBluetoothClass())) out.add(d);
             out.sort((x, y) -> name(x).compareToIgnoreCase(name(y)));
         } catch (SecurityException e) {
             Log.w(TAG, "Not allowed to list paired devices: " + e);

@@ -585,7 +585,8 @@ public class SleepService extends AccessibilityService {
         if (text == null) return;
         if (SystemClock.uptimeMillis() > pendingUntil) { pendingSearch = null; return; }
         AccessibilityNodeInfo root = getRootInActiveWindow();
-        if (root == null || !Cricket.HOTSTAR.contentEquals(root.getPackageName())) return;
+        CharSequence in = root == null ? null : root.getPackageName();  // null while a window is still coming up
+        if (in == null || !Cricket.HOTSTAR.contentEquals(in)) return;
         List<AccessibilityNodeInfo> found = root.findAccessibilityNodeInfosByViewId(SEARCH_BAR);
         if (found.isEmpty()) return;
         Bundle args = new Bundle();

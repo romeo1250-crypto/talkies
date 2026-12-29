@@ -110,7 +110,6 @@ final class Cricket {
     interface Listener { void onMatches(List<Match> matches); }
 
     private final Context ctx;
-    private final File dir;
     private final SharedPreferences prefs;
     private final ExecutorService worker = Executors.newSingleThreadExecutor();
     private final Handler main = new Handler(Looper.getMainLooper());
@@ -118,20 +117,24 @@ final class Cricket {
 
     Cricket(Context c) {
         ctx = c.getApplicationContext();
-        dir = new File(c.getExternalFilesDir(null), "cricket");
         prefs = c.getSharedPreferences("cricket", Context.MODE_PRIVATE);
         // Up from CricketData (1.2.5 and before): its saved matches and timings mean nothing here; fetch afresh.
         if (!"espn".equals(prefs.getString("source", ""))) {
             prefs.edit().clear().putString("source", "espn").apply();
-            new File(dir, "matches.json").delete();
-            new File(dir, "innings.json").delete();
+            for (String old : new String[]{"cricket/matches.json", "cricket/innings.json"}) {
+                File f = Storage.file(c, old);
+                if (f != null) f.delete();
+            }
         }
     }
+
+    /** Looked up each time: it can be missing when Talkies starts with the TV. */
+    private File dir() throws IOException { return Storage.need(ctx, "cricket"); }
 
     /** The last matches fetched (still live, or today's), with watch links looked up again. Blocking (reads channels). */
     List<Match> cached() {
         List<Match> out = new ArrayList<>();
-        try (InputStream in = new FileInputStream(new File(dir, "matches.json"))) {
+        try (InputStream in = new FileInputStream(new File(dir(), "matches.json"))) {
             out = parse(new JSONArray(new String(readAll(in), StandardCharsets.UTF_8)), Region.country(ctx));
         } catch (Exception e) {
             return out;
@@ -164,6 +167,7 @@ final class Cricket {
         worker.execute(() -> {
             try {
                 JSONArray events = fetch();
+                File dir = dir();
                 if (!dir.isDirectory() && !dir.mkdirs()) throw new IOException("Cannot create " + dir);
                 File tmp = new File(dir, "matches.json.tmp");
                 try (OutputStream out = new FileOutputStream(tmp)) { out.write(events.toString().getBytes(StandardCharsets.UTF_8)); }

@@ -22,7 +22,7 @@ final class Keys {
 
     private Keys() { }
 
-    private static File file(Context c, String name) { return new File(c.getExternalFilesDir(null), name); }
+    private static File file(Context c, String name) throws IOException { return Storage.need(c, name); }
 
     /** The file's text, trimmed, or null when it's missing or empty. */
     static String read(Context c, String name) {
@@ -38,7 +38,8 @@ final class Keys {
 
     /** Saves the text, or removes the file when it's null or blank. Written whole, then renamed into place. */
     static boolean write(Context c, String name, String text) {
-        File f = file(c, name);
+        File f = Storage.file(c, name);
+        if (f == null) return false;
         if (text == null || text.trim().isEmpty()) return !f.exists() || f.delete();
         File tmp = new File(f.getPath() + ".tmp");
         try (OutputStream out = new FileOutputStream(tmp)) {

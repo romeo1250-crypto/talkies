@@ -335,7 +335,7 @@ public class HomeActivity extends Activity {
         picksRow.setOnFrame(this::snapRing);
 
         applyTileSizes();
-        AppEntry.customDir = new File(getExternalFilesDir(null), "tiles");
+        AppEntry.customDir = Storage.file(this, "tiles");
         trending = new Trending(this);
         weather = new Weather(this);
         bing = new Bing(this, background);
@@ -718,8 +718,8 @@ public class HomeActivity extends Activity {
         if (!e.equals("auto")) return e.equals("lite");
         ActivityManager am = getSystemService(ActivityManager.class);
         ActivityManager.MemoryInfo mi = new ActivityManager.MemoryInfo();
-        am.getMemoryInfo(mi);
-        return am.isLowRamDevice() || mi.totalMem < 1600L * 1024 * 1024 || prefs.getBoolean("slow_tv", false);
+        if (am != null) am.getMemoryInfo(mi);
+        return am == null || am.isLowRamDevice() || mi.totalMem < 1600L * 1024 * 1024 || prefs.getBoolean("slow_tv", false);
     }
 
     /** "Clock", "Wallpaper", "Picks · may be slow"; "· not in use" when the TV has another screensaver. */
@@ -868,8 +868,8 @@ public class HomeActivity extends Activity {
     private boolean lowMemory() {
         ActivityManager am = getSystemService(ActivityManager.class);
         ActivityManager.MemoryInfo mi = new ActivityManager.MemoryInfo();
-        am.getMemoryInfo(mi);
-        return am.isLowRamDevice() || mi.totalMem < 1600L * 1024 * 1024;
+        if (am != null) am.getMemoryInfo(mi);
+        return am == null || am.isLowRamDevice() || mi.totalMem < 1600L * 1024 * 1024;
     }
 
     // ---------------------------------------------------------------- how smooth this TV is (an idea from Home Deck, MIT)
@@ -1314,6 +1314,8 @@ public class HomeActivity extends Activity {
                     int c = Math.min(chanCol[r], items.size() - 1);
                     for (int j = 0; j < items.size(); j++) if (cardKey(items.get(j)).equals(atCard)) c = j;
                     focusChan(r, c);
+                } else if (inRows) {
+                    focusDock(dockIdx);  // the last row went
                 }
                 refocusChannels = false;
             }
@@ -1544,7 +1546,7 @@ public class HomeActivity extends Activity {
         flag.setBackground(rounded(day ? 0x1F000000 : 0x29FFFFFF, 0, 4));
         if (flagUrl != null && !flagUrl.isEmpty()) {
             background.execute(() -> {
-                File f = WatchNext.cached(this, new File(getExternalFilesDir(null), "cricket/flags"), flagUrl, 64);
+                File f = WatchNext.cached(this, Storage.file(this, "cricket/flags"), flagUrl, 64);
                 Bitmap b = f == null ? null : BitmapFactory.decodeFile(f.getPath());
                 if (b != null) runOnUiThread(() -> { flag.setBackground(null); flag.setImageBitmap(b); });
             });
@@ -2326,7 +2328,7 @@ public class HomeActivity extends Activity {
     }
 
     private void focusChan(int r, int c) {
-        if (chanRows.isEmpty()) return;
+        if (chanRows.isEmpty()) { focusDock(dockIdx); return; }  // its last row went, maybe while a card's menu was open
         zone = Z_CHAN;
         chanIdx = Math.max(0, Math.min(r, chanRows.size() - 1));
         List<Trending.Pick> items = chanRows.get(chanIdx).items;
@@ -2493,6 +2495,7 @@ public class HomeActivity extends Activity {
                 else if (down) focusGrid(gridCols - 1);
                 break;
             case Z_CHAN: {
+                if (chanIdx >= chanRows.size()) { focusDock(dockIdx); break; }
                 int n = chanRows.get(chanIdx).items.size(), c = chanCol[chanIdx];
                 if (left && c > 0) focusChan(chanIdx, c - 1);
                 else if (right && c < n - 1) focusChan(chanIdx, c + 1);
@@ -2575,7 +2578,9 @@ public class HomeActivity extends Activity {
                 openPick(rowPicks.get(picksRow.anchor()));
                 break;
             case Z_CHAN:
-                openPick(chanRows.get(chanIdx).items.get(chanCol[chanIdx]));
+                if (chanIdx < chanRows.size() && chanCol[chanIdx] < chanRows.get(chanIdx).items.size())
+                    openPick(chanRows.get(chanIdx).items.get(chanCol[chanIdx]));
+                else focusDock(dockIdx);
                 break;
             case Z_DOCK:
                 openTile(apps.get(dockIdx));
@@ -2875,6 +2880,11 @@ public class HomeActivity extends Activity {
     }
 
     private void showMenu(int widthDp) {
+        if (menuItems.isEmpty()) {  // every input hidden, say
+            Toast.makeText(this, "Nothing to show here", Toast.LENGTH_SHORT).show();
+            if (zone == Z_MENU) closeMenu();
+            return;
+        }
         RectF a = new RectF(rectOf(menuTile != null ? menuTile : icons[menuAnchor]));
         FrameLayout.LayoutParams lp = (FrameLayout.LayoutParams) menuScroll.getLayoutParams();
         lp.width = px(widthDp);
@@ -2905,6 +2915,7 @@ public class HomeActivity extends Activity {
     }
 
     private void focusMenu(int i) {
+        if (i < 0 || i >= menuItems.size()) return;
         menuIdx = i;
         for (int r = 0; r < menuItems.size(); r++) {
             View row = menuItems.get(r);
@@ -3258,7 +3269,12 @@ public class HomeActivity extends Activity {
     }
 
     private static boolean connected(TvInputManager tim, TvInputInfo info) {
-        return tim != null && info != null && tim.getInputState(info.getId()) != TvInputManager.INPUT_STATE_DISCONNECTED;
+        if (tim == null || info == null) return false;
+        try {
+            return tim.getInputState(info.getId()) != TvInputManager.INPUT_STATE_DISCONNECTED;
+        } catch (IllegalArgumentException | SecurityException e) {  // unplugged since the list was read
+            return false;
+        }
     }
 
     private String label(TvInputInfo i) { return String.valueOf(i.loadLabel(this)); }
@@ -3727,7 +3743,7 @@ public class HomeActivity extends Activity {
         try { version = pm.getPackageInfo(getPackageName(), 0).versionName; } catch (PackageManager.NameNotFoundException ignored) { }
         ActivityManager am = getSystemService(ActivityManager.class);
         ActivityManager.MemoryInfo mi = new ActivityManager.MemoryInfo();
-        am.getMemoryInfo(mi);
+        if (am != null) am.getMemoryInfo(mi);
         String device = (Build.MODEL.toLowerCase(Locale.ROOT).startsWith(Build.MANUFACTURER.toLowerCase(Locale.ROOT)) ? ""
                 : Build.MANUFACTURER + " ") + Build.MODEL;
         String details = (ports().isEmpty() ? "Box" : "TV") + String.format(Locale.ROOT, ", %.1f GB RAM", mi.totalMem / 1073741824.0)
@@ -4977,7 +4993,7 @@ public class HomeActivity extends Activity {
             reloadApps();
         }, true);
         // Only on a TV: a streaming box has no inputs of its own.
-        if (!ports().isEmpty()) addRow("Inputs on Home", homeInputs().isEmpty() ? null : homeInputs().size() + " on Home",
+        if (!shownPorts().isEmpty()) addRow("Inputs on Home", homeInputs().isEmpty() ? null : homeInputs().size() + " on Home",
                 this::openHomeInputs, false);
         if (!ports().isEmpty()) addRow("Edit inputs", null, this::openEditInputs, false);
         final View[] inc = new View[1];
@@ -6105,8 +6121,8 @@ public class HomeActivity extends Activity {
             @Override public void onCapabilitiesChanged(Network n, NetworkCapabilities c) { runOnUiThread(() -> updateNetwork(c)); }
             @Override public void onLost(Network n) { runOnUiThread(() -> updateNetwork(null)); }
         };
-        cm.registerDefaultNetworkCallback(netCallback);
-        Network active = cm.getActiveNetwork();
+        if (cm != null) cm.registerDefaultNetworkCallback(netCallback);
+        Network active = cm == null ? null : cm.getActiveNetwork();
         updateNetwork(active == null ? null : cm.getNetworkCapabilities(active));
 
         askPermissionsOnce();
@@ -6207,7 +6223,8 @@ public class HomeActivity extends Activity {
         rowsReadWaiting = false;
         unregisterReceiver(timeReceiver);
         started = false;
-        getSystemService(ConnectivityManager.class).unregisterNetworkCallback(netCallback);
+        ConnectivityManager cm = getSystemService(ConnectivityManager.class);
+        if (cm != null) cm.unregisterNetworkCallback(netCallback);
     }
 
     @Override

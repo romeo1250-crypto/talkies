@@ -34,7 +34,8 @@ final class Region {
 
     /** Chooses the country for the picks and scores; null goes back to where the TV is. */
     static void choose(Context c, String cc) {
-        File f = new File(c.getExternalFilesDir(null), "region.txt");
+        File f = Storage.file(c, "region.txt");
+        if (f == null) return;
         if (cc == null) {
             if (f.isFile() && !f.delete()) android.util.Log.w("GlassRegion", "Couldn't remove " + f);
             return;
@@ -59,8 +60,8 @@ final class Region {
     }
 
     private static String override(Context c) {
-        File f = new File(c.getExternalFilesDir(null), "region.txt");
-        if (!f.isFile()) return null;
+        File f = Storage.file(c, "region.txt");
+        if (f == null || !f.isFile()) return null;
         try (InputStream in = new FileInputStream(f)) {
             byte[] b = new byte[16];
             int n = in.read(b);

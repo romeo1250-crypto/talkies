@@ -36,7 +36,7 @@ final class Backup {
 
     private Backup() { }
 
-    private static File file(Context c) { return new File(c.getExternalFilesDir(null), FILE); }
+    private static File file(Context c) { return Storage.file(c, FILE); }
 
     /** Writes the backup; false if it couldn't. */
     static boolean save(Context c) {
@@ -55,7 +55,9 @@ final class Backup {
             }
             JSONObject all = new JSONObject().put("version", VERSION).put("saved_at", System.currentTimeMillis())
                     .put("prefs", prefs).put("files", files);
-            File f = file(c), tmp = new File(f.getPath() + ".tmp");
+            File f = file(c);
+            if (f == null) throw new IOException("Storage isn't ready");
+            File tmp = new File(f.getPath() + ".tmp");
             try (OutputStream out = new FileOutputStream(tmp)) {
                 out.write(all.toString(1).getBytes(StandardCharsets.UTF_8));
             }
@@ -74,7 +76,7 @@ final class Backup {
      */
     static boolean restoreIfPresent(Context c) {
         File f = file(c);
-        if (!f.isFile()) return false;
+        if (f == null || !f.isFile()) return false;
         try {
             JSONObject all;
             try (InputStream in = new FileInputStream(f)) {
