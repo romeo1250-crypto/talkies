@@ -8,6 +8,9 @@ features, a new fix number only fixes. The version shows in Talkies settings →
 ### Fixed
 - **Fire TV: Home stays with Talkies after its screensaver, also when the TV then goes to sleep.** The fix in 1.4.0 only
   worked once Home was on screen; now it starts with Talkies itself. Thanks to lugoyepi for testing and finding why.
+- **A backup is made once.** After backup-settings.sh started Talkies, Home could write the backup again later, and the
+  next start would put those older settings back.
+- **App rows' links** can no longer point at another app's files; the card opens its app instead.
 
 ## 1.4.0 — 26 December 2026
 

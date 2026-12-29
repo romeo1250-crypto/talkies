@@ -263,9 +263,16 @@ public class HomeActivity extends Activity {
     @Override
     protected void onCreate(Bundle state) {
         super.onCreate(state);
+        // What Talkies was started to do, once: Android hands the same intent back when it recreates Home, and a second
+        // backup would be restored over newer settings at the next start.
+        Intent asked = getIntent();
+        boolean askedBackup = state == null && asked.getBooleanExtra("talkies_backup", false);
+        String askedOpen = state == null ? asked.getStringExtra(RemoteKeys.EXTRA_OPEN) : null;
+        asked.removeExtra("talkies_backup");
+        asked.removeExtra(RemoteKeys.EXTRA_OPEN);
         // restore-settings.sh pushed a backup: apply it before anything reads the settings.
         if (Backup.restoreIfPresent(this)) Toast.makeText(this, "Settings restored from the backup", Toast.LENGTH_LONG).show();
-        else if (getIntent().getBooleanExtra("talkies_backup", false)) Backup.save(this);  // asked before Talkies was running
+        else if (askedBackup) Backup.save(this);  // asked before Talkies was running
         setContentView(R.layout.activity_home);
         weigh(this::findViewById, R.id.title, 600, R.id.info, 400, R.id.score, 500, R.id.big_weather, 500, R.id.big_time, 400,
                 R.id.big_ampm, 500, R.id.big_date, 500, R.id.all_apps_label, 600, R.id.move_hint, 450);
@@ -349,7 +356,7 @@ public class HomeActivity extends Activity {
         dockIdx = Math.min(prefs.getInt("last_dock_col", 0), Math.max(0, dockCount - 1));
         root.post(() -> {
             focusDock(dockIdx);
-            openFromKey(getIntent().getStringExtra(RemoteKeys.EXTRA_OPEN));
+            openFromKey(askedOpen);
         });
     }
 
@@ -2589,12 +2596,15 @@ public class HomeActivity extends Activity {
     static Intent cardLink(String uri, String pkg) throws java.net.URISyntaxException {
         Intent i = Intent.parseUri(uri, Intent.URI_INTENT_SCHEME);
         String scheme = i.getScheme() == null ? "" : i.getScheme().toLowerCase(java.util.Locale.ROOT);
-        if (scheme.equals("file") || scheme.equals("javascript") || scheme.equals("data")) throw new SecurityException(scheme + " link");
+        if (scheme.equals("file") || scheme.equals("javascript") || scheme.equals("data") || scheme.equals("content")) throw new SecurityException(scheme + " link");
         android.content.ComponentName to = i.getComponent();
         if (pkg == null || (to != null && !pkg.equals(to.getPackageName())) || (i.getPackage() != null && !pkg.equals(i.getPackage())))
             throw new SecurityException("link to another app");
         i.setSelector(null);
         i.setClipData(null);
+        // Never lend out what Talkies itself may read (parseUri drops these too, unless told not to).
+        i.removeFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_WRITE_URI_PERMISSION
+                | Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION | Intent.FLAG_GRANT_PREFIX_URI_PERMISSION);
         return i.setPackage(pkg);
     }
 
