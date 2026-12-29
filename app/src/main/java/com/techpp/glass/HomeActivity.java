@@ -6080,7 +6080,6 @@ public class HomeActivity extends Activity {
     protected void onStart() {
         super.onStart();
         watchInputs(true);
-        ServiceRepair.watch(this);
         ServiceRepair.restore(this);  // a force stop switched the accessibility service off: put it back
         IntentFilter t = new IntentFilter(Intent.ACTION_TIME_TICK);
         t.addAction(Intent.ACTION_TIME_CHANGED);

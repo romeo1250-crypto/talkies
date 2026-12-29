@@ -63,8 +63,8 @@ final class ServiceRepair {
     /**
      * Puts the service back whenever it drops off the list, or is on it but not running. Restoring at start-up can be too
      * early: Fire TV force-stops Talkies when its screensaver ends and has Home open again within 80 ms, before Android
-     * has taken the service off the list, and with the TV going to sleep nothing looked again (issue #33). Doesn't
-     * depend on Home being in front. Main thread.
+     * has taken the service off the list, and with the TV going to sleep nothing looked again (issue #33). Started
+     * with the process (App), as Home may not start at all then. Main thread.
      */
     static void watch(Context context) {
         if (watcher != null) return;

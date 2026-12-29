@@ -3,6 +3,12 @@
 Versions are numbered *major.minor.fix*. While Talkies is in beta they start with 0: a new minor number brings new
 features, a new fix number only fixes. The version shows in Talkies settings → About.
 
+## Unreleased
+
+### Fixed
+- **Fire TV: Home stays with Talkies after its screensaver, also when the TV then goes to sleep.** The fix in 1.4.0 only
+  worked once Home was on screen; now it starts with Talkies itself. Thanks to lugoyepi for testing and finding why.
+
 ## 1.4.0 — 26 December 2026
 
 ### Changed
